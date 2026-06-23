@@ -1,0 +1,9 @@
+{
+  "name": "Remote Control",
+  "short_name": "RemoteCtrl",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "any"
+}

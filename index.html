@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Remote Control</title>
+<link rel="manifest" href="manifest.json" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin:0; padding:0; height:100%; width:100%; overflow:hidden;
+    background:#000; font-family:-apple-system, sans-serif; color:#fff;
+    touch-action: none;
+  }
+  #connectScreen {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100%; padding:24px; gap:14px;
+  }
+  #connectScreen h1 { font-size:20px; color:#7aa2f7; margin-bottom:4px; }
+  #codeInput, #pinInput {
+    font-size:24px; letter-spacing:3px; text-align:center; width:220px;
+    padding:12px; border-radius:10px; border:2px solid #444; background:#111; color:#9ece6a;
+  }
+  #rememberRow { display:flex; align-items:center; gap:6px; font-size:14px; color:#ccc; }
+  #connectBtn {
+    font-size:18px; padding:12px 32px; border-radius:10px; border:none;
+    background:#7aa2f7; color:#111; font-weight:bold;
+  }
+  #connError { color:#f7768e; font-size:14px; min-height:18px; text-align:center; }
+
+  #screenView { display:none; width:100%; height:100%; position:relative; }
+  #videoWrap { width:100%; height:100%; overflow:hidden; position:relative; }
+  #remoteVideo {
+    width:100%; height:100%; object-fit:contain; background:#000;
+    transform-origin: 0 0;
+  }
+
+  #toolbar {
+    position:absolute; bottom:0; left:0; right:0;
+    display:flex; justify-content:space-around; align-items:center;
+    background:rgba(20,20,30,0.9); padding: 8px env(safe-area-inset-bottom);
+    padding-top:8px; flex-wrap:wrap; gap:4px;
+  }
+  .toolBtn {
+    background:#2a2a3c; color:#fff; border:none; border-radius:8px;
+    padding:9px 11px; font-size:14px;
+  }
+  .toolBtn:active { background:#444; }
+
+  #extraPanel {
+    position:absolute; bottom:54px; left:0; right:0;
+    background:rgba(15,15,25,0.96); padding:12px; display:none;
+    max-height:60%; overflow-y:auto;
+  }
+  #extraPanel.show { display:block; }
+  .panelSection { margin-bottom:14px; }
+  .panelSection h4 { margin:0 0 6px 0; font-size:13px; color:#7aa2f7; }
+  .rowWrap { display:flex; flex-wrap:wrap; gap:6px; }
+
+  #hiddenInput { position:absolute; top:-100px; opacity:0; width:1px; height:1px; }
+  #fileInput { display:none; }
+
+  #cursorDot {
+    position:absolute; width:14px; height:14px; border-radius:50%;
+    background:rgba(122,162,247,0.8); border:2px solid #fff;
+    pointer-events:none; transform:translate(-50%,-50%); display:none;
+  }
+
+  #statusBar {
+    position:absolute; top:0; left:0; right:0; padding:6px 10px;
+    font-size:12px; color:#9ece6a; background:rgba(0,0,0,0.4); z-index:5;
+  }
+</style>
+</head>
+<body>
+
+  <div id="connectScreen">
+    <h1>📱 Remote Control</h1>
+    <p>ใส่โค้ด 6 หลักและ PIN ที่ตั้งไว้บน PC</p>
+    <input id="codeInput" type="tel" inputmode="numeric" maxlength="6" placeholder="000000" />
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" />
+    <div id="rememberRow">
+      <input type="checkbox" id="rememberCheck" />
+      <label for="rememberCheck">จำโค้ด+PIN ไว้ในเครื่องนี้</label>
+    </div>
+    <button id="connectBtn">เชื่อมต่อ</button>
+    <div id="connError"></div>
+  </div>
+
+  <div id="screenView">
+    <div id="statusBar">เชื่อมต่อแล้ว</div>
+    <div id="videoWrap">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <div id="cursorDot"></div>
+    </div>
+
+    <div id="extraPanel">
+      <div class="panelSection">
+        <h4>🖥️ จอภาพ</h4>
+        <select id="monitorSelect" class="toolBtn" style="width:100%;"></select>
+      </div>
+      <div class="panelSection">
+        <h4>🎚️ คุณภาพภาพ</h4>
+        <div class="rowWrap">
+          <button class="toolBtn" id="btnQualityHigh">คมชัด (เน็ตดี)</button>
+          <button class="toolBtn" id="btnQualityLow">ประหยัดเน็ต</button>
+        </div>
+      </div>
+      <div class="panelSection">
+        <h4>📋 Clipboard</h4>
+        <div class="rowWrap">
+          <button class="toolBtn" id="btnClipboardFromPC">รับจาก PC</button>
+          <button class="toolBtn" id="btnClipboardToPC">ส่งไป PC</button>
+        </div>
+      </div>
+      <div class="panelSection">
+        <h4>📁 ส่งไฟล์ไป PC</h4>
+        <button class="toolBtn" id="btnPickFile">เลือกไฟล์...</button>
+        <input type="file" id="fileInput" />
+        <div id="fileStatus" style="font-size:12px;color:#aaa;margin-top:4px;"></div>
+      </div>
+      <div class="panelSection">
+        <h4>⌨️ ปุ่มลัด</h4>
+        <div class="rowWrap">
+          <button class="toolBtn" id="btnWin">⊞ Win</button>
+          <button class="toolBtn" id="btnAltTab">Alt+Tab</button>
+          <button class="toolBtn" id="btnTaskManager">Task Manager</button>
+          <button class="toolBtn" id="btnAltF4">Alt+F4</button>
+          <button class="toolBtn" id="btnWinD">Win+D (Desktop)</button>
+        </div>
+      </div>
+      <div class="panelSection">
+        <h4>⚡ เพาเวอร์</h4>
+        <div class="rowWrap">
+          <button class="toolBtn" id="btnRestart">🔄 Restart</button>
+          <button class="toolBtn" id="btnSleep">💤 Sleep</button>
+          <button class="toolBtn" id="btnLock">🔒 Lock</button>
+        </div>
+      </div>
+    </div>
+
+    <input id="hiddenInput" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" />
+
+    <div id="toolbar">
+      <button class="toolBtn" id="btnKeyboard">⌨️</button>
+      <button class="toolBtn" id="btnEsc">Esc</button>
+      <button class="toolBtn" id="btnEnter">Enter⏎</button>
+      <button class="toolBtn" id="btnRightClick">คลิกขวา</button>
+      <button class="toolBtn" id="btnMore">⚙️ เพิ่มเติม</button>
+      <button class="toolBtn" id="btnShutdown" style="background:#7a2a2a;">⏻</button>
+      <button class="toolBtn" id="btnDisconnect">❌</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
